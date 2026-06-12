@@ -17,6 +17,7 @@
 !**/.env.example
 
 # ---- test artifacts ----
+web/e2e-*.png
 web/e2e-final.png
 **/playwright-report/
 **/test-results/

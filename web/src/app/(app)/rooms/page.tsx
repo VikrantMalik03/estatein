@@ -11,7 +11,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Card, Avatar, PageHeader, Button, Modal, Field, Input } from "@/components/ui";
-import { conferenceRooms, TODAY, type Booking } from "@/lib/data";
+import { TODAY, type Booking } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -41,12 +41,14 @@ const overlaps = (a: Booking, startMin: number, endMin: number) =>
   startMin < toMin(a.end) && endMin > toMin(a.start);
 
 export default function RoomsPage() {
-  const { bookings, addBooking } = useStore();
-  const [roomId, setRoomId] = useState(conferenceRooms[0].id);
+  const { conferenceRooms, bookings, addBooking } = useStore();
+  const [selectedRoomId, setSelectedRoomId] = useState("");
   const [date, setDate] = useState(TODAY);
   const [showForm, setShowForm] = useState(false);
 
-  const room = conferenceRooms.find((r) => r.id === roomId)!;
+  // Fall back to the first room until the user picks one (rooms load async).
+  const roomId = selectedRoomId || conferenceRooms[0]?.id || "";
+  const room = conferenceRooms.find((r) => r.id === roomId);
 
   const dayBookings = useMemo(
     () =>
@@ -55,6 +57,18 @@ export default function RoomsPage() {
         .sort((a, b) => toMin(a.start) - toMin(b.start)),
     [bookings, roomId, date]
   );
+
+  if (!room) {
+    return (
+      <>
+        <PageHeader
+          title="Conference Room Booking"
+          subtitle="See availability and book a room — no more manual sign-up sheets."
+        />
+        <Card className="p-12 text-center text-sm text-slate-400">Loading rooms…</Card>
+      </>
+    );
+  }
 
   return (
     <>
@@ -79,7 +93,7 @@ export default function RoomsPage() {
           return (
             <button
               key={r.id}
-              onClick={() => setRoomId(r.id)}
+              onClick={() => setSelectedRoomId(r.id)}
               className={cn(
                 "rounded-xl border bg-white p-4 text-left transition-all",
                 active ? "border-brand-500 ring-2 ring-brand-100" : "border-slate-200 hover:border-slate-300"
