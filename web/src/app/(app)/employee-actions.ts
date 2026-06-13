@@ -59,3 +59,50 @@ export async function createEmployeeAction(input: {
   revalidatePath("/employees");
   return { ok: true as const, tempPassword };
 }
+
+/** Resolve the caller's user id + org (used to authorize employee edits). */
+async function caller() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: me } = await supabase.from("profiles").select("org_id").eq("id", user.id).single();
+  if (!me?.org_id) return null;
+  return { userId: user.id, orgId: me.org_id };
+}
+
+/** Update a teammate's name / role / department (admin client bypasses RLS). */
+export async function updateEmployeeAction(id: string, input: {
+  name: string;
+  role: "super_admin" | "manager" | "employee";
+  department: string;
+}) {
+  const me = await caller();
+  if (!me) return { ok: false as const, error: "Not signed in" };
+
+  const admin = createAdminClient();
+  // Only allow editing a profile inside the caller's own org.
+  const { data: target } = await admin.from("profiles").select("org_id").eq("id", id).single();
+  if (!target || target.org_id !== me.orgId) return { ok: false as const, error: "Not allowed" };
+
+  await admin.from("profiles")
+    .update({ full_name: input.name, role: input.role, department: input.department })
+    .eq("id", id);
+  revalidatePath("/employees");
+  return { ok: true as const };
+}
+
+/** Delete a teammate: removes the auth user (profile cascades). Can't delete yourself. */
+export async function deleteEmployeeAction(id: string) {
+  const me = await caller();
+  if (!me) return { ok: false as const, error: "Not signed in" };
+  if (id === me.userId) return { ok: false as const, error: "You can't delete your own account" };
+
+  const admin = createAdminClient();
+  const { data: target } = await admin.from("profiles").select("org_id").eq("id", id).single();
+  if (!target || target.org_id !== me.orgId) return { ok: false as const, error: "Not allowed" };
+
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/employees");
+  return { ok: true as const };
+}

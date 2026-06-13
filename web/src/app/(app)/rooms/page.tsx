@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Users,
@@ -9,11 +9,13 @@ import {
   Clock,
   CalendarDays,
   AlertTriangle,
+  Trash2,
 } from "lucide-react";
-import { Card, Avatar, PageHeader, Button, Modal, Field, Input } from "@/components/ui";
+import { Card, Avatar, PageHeader, Button, Modal, Field, Input, ConfirmModal } from "@/components/ui";
 import { TODAY, type Booking } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { cn, formatDate } from "@/lib/utils";
+import { useAuthUser } from "@/lib/auth-context";
+import { cn, formatDate, todayISO } from "@/lib/utils";
 
 // ---- timeline config -------------------------------------------------------
 const DAY_START = 8 * 60; // 08:00
@@ -31,20 +33,36 @@ const fmt = (t: string) => {
   return `${hr}:${String(m).padStart(2, "0")} ${ampm}`;
 };
 
-const DAYS = Array.from({ length: 5 }, (_, i) => {
-  const d = new Date(TODAY + "T00:00:00");
-  d.setDate(d.getDate() + i);
-  return d.toISOString().slice(0, 10);
-});
-
 const overlaps = (a: Booking, startMin: number, endMin: number) =>
   startMin < toMin(a.end) && endMin > toMin(a.start);
 
 export default function RoomsPage() {
-  const { conferenceRooms, bookings, addBooking } = useStore();
+  const { conferenceRooms, bookings, addBooking, deleteBooking } = useStore();
+  const authUser = useAuthUser();
   const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  // Anchor the calendar on the real current date. Start from a stable value so
+  // server and client render the same markup, then switch to today after mount.
+  const [today, setToday] = useState(TODAY);
   const [date, setDate] = useState(TODAY);
   const [showForm, setShowForm] = useState(false);
+
+  useEffect(() => {
+    const t = todayISO();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(t);
+    setDate((d) => (d === TODAY ? t : d));
+  }, []);
+
+  const DAYS = useMemo(
+    () =>
+      Array.from({ length: 5 }, (_, i) => {
+        const d = new Date(today + "T00:00:00");
+        d.setDate(d.getDate() + i);
+        return d.toISOString().slice(0, 10);
+      }),
+    [today]
+  );
 
   // Fall back to the first room until the user picks one (rooms load async).
   const roomId = selectedRoomId || conferenceRooms[0]?.id || "";
@@ -216,7 +234,16 @@ export default function RoomsPage() {
                     </p>
                     {b.company && <p className="truncate text-xs text-slate-400">{b.company}</p>}
                   </div>
-                  <Avatar name={b.employee} className="h-6 w-6 text-[10px]" />
+                  <div className="flex items-center gap-1.5">
+                    <Avatar name={b.employee} className="h-6 w-6 text-[10px]" />
+                    <button
+                      onClick={() => setCancelling(b)}
+                      className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      aria-label="Cancel booking"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -228,12 +255,23 @@ export default function RoomsPage() {
         <BookingForm
           roomName={room.building}
           date={date}
+          employee={authUser.name}
           existing={dayBookings}
           onClose={() => setShowForm(false)}
           onCreate={(b) => {
             addBooking({ ...b, roomId });
             setShowForm(false);
           }}
+        />
+      )}
+
+      {cancelling && (
+        <ConfirmModal
+          title="Cancel booking?"
+          message={`This removes "${cancelling.title}" (${fmt(cancelling.start)}–${fmt(cancelling.end)}).`}
+          confirmLabel="Cancel booking"
+          onConfirm={() => { deleteBooking(cancelling.id); setCancelling(null); }}
+          onClose={() => setCancelling(null)}
         />
       )}
     </>
@@ -244,12 +282,14 @@ export default function RoomsPage() {
 function BookingForm({
   roomName,
   date,
+  employee,
   existing,
   onClose,
   onCreate,
 }: {
   roomName: string;
   date: string;
+  employee: string;
   existing: Booking[];
   onClose: () => void;
   onCreate: (b: Omit<Booking, "id" | "status" | "roomId">) => void;
@@ -279,7 +319,7 @@ function BookingForm({
               onCreate({
                 title: title.trim(),
                 company: company.trim() || undefined,
-                employee: "Neha Gupta",
+                employee,
                 date,
                 start,
                 end,

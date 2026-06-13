@@ -25,6 +25,13 @@ const KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
 
 const PASSWORD = "Estatein@2026";
+
+// Dates relative to "today" so the calendar/booking views are always populated.
+const pad = (n) => String(n).padStart(2, "0");
+const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const BASE = new Date(); BASE.setHours(0, 0, 0, 0);
+const day = (offset) => { const d = new Date(BASE); d.setDate(d.getDate() + offset); return isoOf(d); };
+
 const OWNER = { email: "sa@blockland.ae", name: "Neha Gupta", role: "super_admin", dept: "Operations", org: "Estatein Realty" };
 const TEAM = [
   { email: "priya@estatein.in", name: "Priya Sharma", role: "manager", dept: "Commercial" },
@@ -154,18 +161,20 @@ async function main() {
 
   console.log("→ Seeding site visits…");
   await insert("site_visits", [
-    o({ property: "Lodha Bellissimo", client: "Nisha Rao", employee: "Ananya Iyer", visit_date: "2026-06-12", visit_time: "16:00", area: "Powai, Mumbai" }),
-    o({ property: "Brigade Orchards Villa", client: "Arjun Mehta", employee: "Vikram Singh", visit_date: "2026-06-13", visit_time: "11:00", area: "Whitefield, Bangalore" }),
-    o({ property: "Logix Cyber Park", client: "Zenith Tech", employee: "Priya Sharma", visit_date: "2026-06-13", visit_time: "14:30", area: "Sector 62, Noida" }),
+    o({ property: "Lodha Bellissimo", client: "Nisha Rao", employee: "Ananya Iyer", visit_date: day(0), visit_time: "16:00", area: "Powai, Mumbai" }),
+    o({ property: "Brigade Orchards Villa", client: "Arjun Mehta", employee: "Vikram Singh", visit_date: day(1), visit_time: "11:00", area: "Whitefield, Bangalore" }),
+    o({ property: "Logix Cyber Park", client: "Zenith Tech", employee: "Priya Sharma", visit_date: day(1), visit_time: "14:30", area: "Sector 62, Noida" }),
+    o({ property: "Oberoi Three Sixty West", client: "Fatima Sheikh", employee: "Ananya Iyer", visit_date: day(2), visit_time: "10:00", area: "Lower Parel, Mumbai" }),
   ]);
 
   console.log("→ Seeding room bookings…");
   await insert("room_bookings", [
-    o({ room_id: logix, title: "Zenith Tech — lease walkthrough", company: "Zenith Tech Solutions", employee: "Priya Sharma", booking_date: "2026-06-12", start_time: "09:30", end_time: "10:30", status: "Booked" }),
-    o({ room_id: logix, title: "Team pipeline review", employee: "Rahul Verma", booking_date: "2026-06-12", start_time: "11:00", end_time: "12:00", status: "Booked" }),
-    o({ room_id: logix, title: "Ahuja Industries — proposal", company: "Ahuja Industries Pvt Ltd", employee: "Rahul Verma", booking_date: "2026-06-12", start_time: "14:00", end_time: "15:30", status: "Booked" }),
-    o({ room_id: prestige, title: "Quantum Labs intro call", company: "Quantum Labs Pvt Ltd", employee: "Priya Sharma", booking_date: "2026-06-12", start_time: "10:00", end_time: "11:00", status: "Booked" }),
-    o({ room_id: bkc, title: "Nisha Rao — closing", company: "Private client", employee: "Ananya Iyer", booking_date: "2026-06-12", start_time: "13:00", end_time: "14:00", status: "Booked" }),
+    o({ room_id: logix, title: "Zenith Tech — lease walkthrough", company: "Zenith Tech Solutions", employee: "Priya Sharma", booking_date: day(0), start_time: "09:30", end_time: "10:30", status: "Booked" }),
+    o({ room_id: logix, title: "Team pipeline review", employee: "Rahul Verma", booking_date: day(0), start_time: "11:00", end_time: "12:00", status: "Booked" }),
+    o({ room_id: logix, title: "Ahuja Industries — proposal", company: "Ahuja Industries Pvt Ltd", employee: "Rahul Verma", booking_date: day(0), start_time: "14:00", end_time: "15:30", status: "Booked" }),
+    o({ room_id: prestige, title: "Quantum Labs intro call", company: "Quantum Labs Pvt Ltd", employee: "Priya Sharma", booking_date: day(0), start_time: "10:00", end_time: "11:00", status: "Booked" }),
+    o({ room_id: bkc, title: "Nisha Rao — closing", company: "Private client", employee: "Ananya Iyer", booking_date: day(0), start_time: "13:00", end_time: "14:00", status: "Booked" }),
+    o({ room_id: logix, title: "Cedar Foods site briefing", company: "Cedar Foods Trading", employee: "Rahul Verma", booking_date: day(1), start_time: "10:00", end_time: "11:00", status: "Booked" }),
   ]);
 
   console.log("→ Seeding activities + notifications…");

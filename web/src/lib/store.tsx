@@ -7,7 +7,7 @@ import {
   leads as seedLeads, properties as seedProperties, deals as seedDeals, employees as seedEmployees,
   conferenceRooms as seedRooms, bookings as seedBookings, siteVisits as seedSiteVisits,
   activities as seedActivities, notifications as seedNotifications,
-  type Lead, type Property, type Employee, type Booking,
+  type Lead, type Property, type Employee, type Booking, type Deal,
   type SiteVisit, type Activity, type LeadStage,
 } from "./data";
 import { uid } from "./utils";
@@ -15,11 +15,16 @@ import { roleKey, type Snapshot } from "./map";
 import { isSupabaseConfigured } from "./config";
 import {
   createLeadAction, moveLeadAction, createPropertyAction, createBookingAction,
-  createSiteVisitAction, markAllReadAction,
+  createSiteVisitAction, createDealAction, markAllReadAction,
+  updateLeadAction, updatePropertyAction, updateDealAction, updateSiteVisitAction,
+  deleteLeadAction, deletePropertyAction, deleteDealAction, deleteSiteVisitAction, deleteBookingAction,
 } from "@/app/(app)/actions";
-import { createEmployeeAction } from "@/app/(app)/employee-actions";
+import {
+  createEmployeeAction, updateEmployeeAction, deleteEmployeeAction,
+} from "@/app/(app)/employee-actions";
 
-type ModalKind = "lead" | "property" | "employee" | "visit" | null;
+type ModalKind = "lead" | "property" | "employee" | "visit" | "deal" | null;
+type ModalData = Lead | Property | Employee | SiteVisit | Deal | null;
 type State = Snapshot;
 
 const seed = (): State => ({
@@ -31,16 +36,29 @@ const seed = (): State => ({
 type Store = State & {
   mode: "demo" | "backend";
   modal: ModalKind;
-  openModal: (m: ModalKind) => void;
+  modalData: ModalData;
+  openModal: (m: ModalKind, data?: ModalData) => void;
   closeModal: () => void;
   query: string;
   setQuery: (q: string) => void;
   addLead: (l: Omit<Lead, "id" | "createdAt" | "lastContact" | "stage" | "source"> & Partial<Pick<Lead, "stage" | "source">>) => void;
+  updateLead: (id: string, l: Omit<Lead, "id" | "createdAt" | "lastContact" | "stage" | "source">) => void;
+  deleteLead: (id: string) => void;
   moveLead: (id: string, stage: LeadStage) => void;
   addProperty: (p: Omit<Property, "id" | "image">) => void;
+  updateProperty: (id: string, p: Omit<Property, "id" | "image">) => void;
+  deleteProperty: (id: string) => void;
   addEmployee: (e: Omit<Employee, "id" | "leads" | "deals" | "status">) => void;
+  updateEmployee: (id: string, e: Pick<Employee, "name" | "role" | "department">) => void;
+  deleteEmployee: (id: string) => void;
   addBooking: (b: Omit<Booking, "id" | "status">) => void;
+  deleteBooking: (id: string) => void;
   addSiteVisit: (v: Omit<SiteVisit, "id">) => void;
+  updateSiteVisit: (id: string, v: Omit<SiteVisit, "id">) => void;
+  deleteSiteVisit: (id: string) => void;
+  addDeal: (d: Omit<Deal, "id">) => void;
+  updateDeal: (id: string, d: Omit<Deal, "id">) => void;
+  deleteDeal: (id: string) => void;
   markAllRead: () => void;
   resetDemo: () => void;
 };
@@ -54,6 +72,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
   // Backend: data comes from the server (reliable auth). Demo: local seed.
   const [state, setState] = useState<State>(backend ? (initial ?? seed()) : seed());
   const [modal, setModal] = useState<ModalKind>(null);
+  const [modalData, setModalData] = useState<ModalData>(null);
   const [query, setQuery] = useState("");
   const [hydrated, setHydrated] = useState(false);
 
@@ -92,8 +111,9 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
       ...state,
       mode: backend ? "backend" : "demo",
       modal,
-      openModal: setModal,
-      closeModal: () => setModal(null),
+      modalData,
+      openModal: (m: ModalKind, data: ModalData = null) => { setModal(m); setModalData(data); },
+      closeModal: () => { setModal(null); setModalData(null); },
       query,
       setQuery,
 
@@ -154,9 +174,15 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
       addBooking: (b) => {
         if (backend) {
           createBookingAction({ roomId: b.roomId, title: b.title, company: b.company, date: b.date, start: b.start, end: b.end })
-            .then((bk) => { if (bk) prepend("bookings", bk); });
-          localActivity({ type: "Meeting", title: "Conference room booked", detail: `${b.title} · ${b.start}–${b.end}`, employee: b.employee });
-          localNotify("Booking confirmed", `${b.title} (${b.start}–${b.end})`);
+            .then((bk) => {
+              if (bk) {
+                prepend("bookings", bk);
+                localActivity({ type: "Meeting", title: "Conference room booked", detail: `${b.title} · ${b.start}–${b.end}`, employee: b.employee });
+                localNotify("Booking confirmed", `${b.title} (${b.start}–${b.end})`);
+              } else {
+                localNotify("Booking failed", `That slot is no longer available for "${b.title}".`);
+              }
+            });
           return;
         }
         const booking: Booking = { id: uid("B"), status: "Booked", ...b };
@@ -178,6 +204,79 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         localNotify("Site visit scheduled", `${visit.property} on ${visit.date}`);
       },
 
+      addDeal: (d) => {
+        if (backend) {
+          createDealAction(d).then((deal) => { if (deal) prepend("deals", deal); });
+          localActivity({ type: "Deal", title: `Deal ${d.status.toLowerCase()}`, detail: `${d.client} · ${d.property}`, employee: d.employee });
+          localNotify(`Deal ${d.status.toLowerCase()}`, `${d.client} — ${d.property}`);
+          return;
+        }
+        const deal: Deal = { id: uid("D"), ...d };
+        prepend("deals", deal);
+        localActivity({ type: "Deal", title: `Deal ${deal.status.toLowerCase()}`, detail: `${deal.client} · ${deal.property}`, employee: deal.employee });
+        localNotify(`Deal ${deal.status.toLowerCase()}`, `${deal.client} — ${deal.property}`);
+      },
+
+      updateLead: (id, l) => {
+        setState((s) => ({ ...s, leads: s.leads.map((x) => (x.id === id ? { ...x, ...l } : x)) }));
+        if (backend) updateLeadAction(id, {
+          name: l.name, email: l.email, mobile: l.mobile, propertyType: l.propertyType,
+          location: l.location, area: l.area, budget: l.budget, purpose: l.purpose, assignedTo: l.assignedTo,
+        });
+      },
+      deleteLead: (id) => {
+        setState((s) => ({ ...s, leads: s.leads.filter((x) => x.id !== id) }));
+        if (backend) deleteLeadAction(id);
+      },
+
+      updateProperty: (id, p) => {
+        setState((s) => ({ ...s, properties: s.properties.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+        if (backend) updatePropertyAction(id, p);
+      },
+      deleteProperty: (id) => {
+        setState((s) => ({ ...s, properties: s.properties.filter((x) => x.id !== id) }));
+        if (backend) deletePropertyAction(id);
+      },
+
+      updateEmployee: (id, e) => {
+        setState((s) => ({ ...s, employees: s.employees.map((x) => (x.id === id ? { ...x, ...e } : x)) }));
+        if (backend) updateEmployeeAction(id, { name: e.name, role: roleKey(e.role), department: e.department })
+          .then((res) => { if (!res.ok) localNotify("Could not update employee", res.error ?? "Unknown error"); });
+      },
+      deleteEmployee: (id) => {
+        if (backend) {
+          deleteEmployeeAction(id).then((res) => {
+            if (res.ok) setState((s) => ({ ...s, employees: s.employees.filter((x) => x.id !== id) }));
+            else localNotify("Could not delete employee", res.error ?? "Unknown error");
+          });
+          return;
+        }
+        setState((s) => ({ ...s, employees: s.employees.filter((x) => x.id !== id) }));
+      },
+
+      deleteBooking: (id) => {
+        setState((s) => ({ ...s, bookings: s.bookings.filter((x) => x.id !== id) }));
+        if (backend) deleteBookingAction(id);
+      },
+
+      updateSiteVisit: (id, v) => {
+        setState((s) => ({ ...s, siteVisits: s.siteVisits.map((x) => (x.id === id ? { ...x, ...v } : x)) }));
+        if (backend) updateSiteVisitAction(id, v);
+      },
+      deleteSiteVisit: (id) => {
+        setState((s) => ({ ...s, siteVisits: s.siteVisits.filter((x) => x.id !== id) }));
+        if (backend) deleteSiteVisitAction(id);
+      },
+
+      updateDeal: (id, d) => {
+        setState((s) => ({ ...s, deals: s.deals.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
+        if (backend) updateDealAction(id, d);
+      },
+      deleteDeal: (id) => {
+        setState((s) => ({ ...s, deals: s.deals.filter((x) => x.id !== id) }));
+        if (backend) deleteDealAction(id);
+      },
+
       markAllRead: () => {
         setState((s) => ({ ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) }));
         if (backend) markAllReadAction();
@@ -189,7 +288,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         setState(seed());
       },
     };
-  }, [state, modal, query, backend]);
+  }, [state, modal, modalData, query, backend]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

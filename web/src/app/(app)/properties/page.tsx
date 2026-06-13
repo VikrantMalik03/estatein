@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, MapPin, Maximize, Car, Building2, SlidersHorizontal, Users } from "lucide-react";
-import { Card, Badge, Avatar, PageHeader, Button, Select, Modal } from "@/components/ui";
+import { Plus, MapPin, Maximize, Car, Building2, SlidersHorizontal, Users, Pencil, Trash2 } from "lucide-react";
+import { Card, Badge, Avatar, PageHeader, Button, Select, Modal, ConfirmModal } from "@/components/ui";
 import { propertyStatusStyles, stageStyles } from "@/lib/status";
 import { useStore } from "@/lib/store";
 import { formatINR, cn } from "@/lib/utils";
@@ -12,11 +12,12 @@ const TYPES = ["All", "Office", "Apartment", "Villa", "Retail", "Warehouse"];
 const STATUSES = ["All", "Available", "Reserved", "Sold", "Leased"];
 
 export default function PropertiesPage() {
-  const { properties, leads, openModal } = useStore();
+  const { properties, leads, openModal, deleteProperty } = useStore();
   const [showFilters, setShowFilters] = useState(false);
   const [type, setType] = useState("All");
   const [status, setStatus] = useState("All");
   const [matchFor, setMatchFor] = useState<Property | null>(null);
+  const [confirming, setConfirming] = useState<Property | null>(null);
 
   const filtered = properties.filter(
     (p) =>
@@ -104,7 +105,22 @@ export default function PropertiesPage() {
                   <h3 className="truncate text-sm font-semibold text-slate-900">{p.name}</h3>
                   <p className="text-xs text-slate-500">{p.builder}</p>
                 </div>
-                <span className="text-xs font-medium text-slate-400">{p.id}</span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    onClick={() => openModal("property", p)}
+                    className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    aria-label="Edit property"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setConfirming(p)}
+                    className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label="Delete property"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-2 flex items-center gap-1 text-xs text-slate-500">
@@ -171,6 +187,15 @@ export default function PropertiesPage() {
             </div>
           )}
         </Modal>
+      )}
+
+      {confirming && (
+        <ConfirmModal
+          title="Delete property?"
+          message={`This permanently removes "${confirming.name}" from the inventory.`}
+          onConfirm={() => { deleteProperty(confirming.id); setConfirming(null); }}
+          onClose={() => setConfirming(null)}
+        />
       )}
     </>
   );

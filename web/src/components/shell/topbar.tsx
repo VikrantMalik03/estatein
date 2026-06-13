@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Search, Plus, Building2, Users, Check, LogOut, RotateCcw } from "lucide-react";
 import { Avatar } from "@/components/ui";
+import { MobileNav } from "@/components/shell/mobile-nav";
 import { useStore } from "@/lib/store";
 import { useAuthUser } from "@/lib/auth-context";
 import { isSupabaseConfigured } from "@/lib/config";
@@ -69,6 +70,8 @@ export function Topbar() {
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur lg:px-8">
+      <MobileNav />
+
       {/* Search */}
       <div ref={searchRef} className="relative w-full max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -228,15 +231,17 @@ export function Topbar() {
               <MenuItem icon={Check} onClick={() => { markAllRead(); setUserOpen(false); }}>
                 Mark notifications read
               </MenuItem>
-              <MenuItem
-                icon={RotateCcw}
-                onClick={() => {
-                  resetDemo();
-                  setUserOpen(false);
-                }}
-              >
-                Reset demo data
-              </MenuItem>
+              {!isSupabaseConfigured && (
+                <MenuItem
+                  icon={RotateCcw}
+                  onClick={() => {
+                    resetDemo();
+                    setUserOpen(false);
+                  }}
+                >
+                  Reset demo data
+                </MenuItem>
+              )}
               <MenuItem icon={LogOut} onClick={signOut}>
                 Sign out
               </MenuItem>

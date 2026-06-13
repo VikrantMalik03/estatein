@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { Modal, Field, Input, Select, Button } from "@/components/ui";
 import { useStore } from "@/lib/store";
+import type { Lead, Property, Employee, SiteVisit, Deal } from "@/lib/data";
+
+const PROPERTY_STATUSES = ["Available", "Reserved", "Sold", "Leased"];
 
 const PROPERTY_TYPES = ["Office", "Apartment", "Villa", "Retail", "Warehouse"];
 
@@ -13,29 +16,31 @@ export function Modals() {
   if (store.modal === "property") return <PropertyForm />;
   if (store.modal === "employee") return <EmployeeForm />;
   if (store.modal === "visit") return <VisitForm />;
+  if (store.modal === "deal") return <DealForm />;
   return null;
 }
 
 function LeadForm() {
-  const { employees, closeModal, addLead } = useStore();
+  const { employees, closeModal, addLead, updateLead, modalData } = useStore();
+  const editing = modalData as Lead | null;
   const [f, setF] = useState({
-    name: "",
-    email: "",
-    mobile: "",
-    propertyType: "Office",
-    location: "",
-    area: "",
-    budget: "",
-    purpose: "Lease",
-    assignedTo: employees[0]?.name ?? "",
+    name: editing?.name ?? "",
+    email: editing?.email ?? "",
+    mobile: editing?.mobile ?? "",
+    propertyType: editing?.propertyType ?? "Office",
+    location: editing?.location ?? "",
+    area: editing?.area ?? "",
+    budget: editing ? String(editing.budget) : "",
+    purpose: editing?.purpose ?? "Lease",
+    assignedTo: editing?.assignedTo ?? employees[0]?.name ?? "",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   const valid = f.name.trim() && f.location.trim() && f.assignedTo;
 
   return (
     <Modal
-      title="New Lead"
-      subtitle="Capture an inquiry into the pipeline"
+      title={editing ? "Edit Lead" : "New Lead"}
+      subtitle={editing ? "Update this lead's details" : "Capture an inquiry into the pipeline"}
       onClose={closeModal}
       footer={
         <>
@@ -45,7 +50,7 @@ function LeadForm() {
           <Button
             disabled={!valid}
             onClick={() => {
-              addLead({
+              const payload = {
                 name: f.name.trim(),
                 email: f.email.trim(),
                 mobile: f.mobile.trim(),
@@ -55,11 +60,13 @@ function LeadForm() {
                 budget: Number(f.budget) || 0,
                 purpose: f.purpose as "Lease" | "Purchase",
                 assignedTo: f.assignedTo,
-              });
+              };
+              if (editing) updateLead(editing.id, payload);
+              else addLead(payload);
               closeModal();
             }}
           >
-            Create Lead
+            {editing ? "Save Changes" : "Create Lead"}
           </Button>
         </>
       }
@@ -117,26 +124,28 @@ function LeadForm() {
 }
 
 function PropertyForm() {
-  const { closeModal, addProperty } = useStore();
+  const { closeModal, addProperty, updateProperty, modalData } = useStore();
+  const editing = modalData as Property | null;
   const [f, setF] = useState({
-    name: "",
-    builder: "",
-    city: "",
-    area: "",
-    type: "Office",
-    carpetArea: "",
-    furnishing: "Unfurnished",
-    price: "",
-    priceType: "Lease",
-    parking: "",
+    name: editing?.name ?? "",
+    builder: editing?.builder ?? "",
+    city: editing?.city ?? "",
+    area: editing?.area ?? "",
+    type: editing?.type ?? "Office",
+    carpetArea: editing ? String(editing.carpetArea) : "",
+    furnishing: editing?.furnishing ?? "Unfurnished",
+    price: editing ? String(editing.price) : "",
+    priceType: editing?.priceType ?? "Lease",
+    parking: editing ? String(editing.parking) : "",
+    status: editing?.status ?? "Available",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   const valid = f.name.trim() && f.city.trim() && f.price;
 
   return (
     <Modal
-      title="Add Property"
-      subtitle="Add a unit to the inventory"
+      title={editing ? "Edit Property" : "Add Property"}
+      subtitle={editing ? "Update this listing" : "Add a unit to the inventory"}
       onClose={closeModal}
       footer={
         <>
@@ -146,7 +155,7 @@ function PropertyForm() {
           <Button
             disabled={!valid}
             onClick={() => {
-              addProperty({
+              const payload = {
                 name: f.name.trim(),
                 builder: f.builder.trim() || "—",
                 city: f.city.trim(),
@@ -157,12 +166,14 @@ function PropertyForm() {
                 price: Number(f.price) || 0,
                 priceType: f.priceType as "Sale" | "Lease",
                 parking: Number(f.parking) || 0,
-                status: "Available",
-              });
+                status: f.status as "Available" | "Reserved" | "Sold" | "Leased",
+              };
+              if (editing) updateProperty(editing.id, payload);
+              else addProperty(payload);
               closeModal();
             }}
           >
-            Add Property
+            {editing ? "Save Changes" : "Add Property"}
           </Button>
         </>
       }
@@ -214,29 +225,39 @@ function PropertyForm() {
             </Select>
           </Field>
         </div>
-        <Field label="Price (₹)">
-          <Input type="number" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="5200000" />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Price (₹)">
+            <Input type="number" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="5200000" />
+          </Field>
+          <Field label="Status">
+            <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
+              {PROPERTY_STATUSES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
       </div>
     </Modal>
   );
 }
 
 function EmployeeForm() {
-  const { closeModal, addEmployee } = useStore();
+  const { closeModal, addEmployee, updateEmployee, modalData } = useStore();
+  const editing = modalData as Employee | null;
   const [f, setF] = useState({
-    name: "",
-    email: "",
-    role: "Employee",
-    department: "Commercial",
+    name: editing?.name ?? "",
+    email: editing?.email ?? "",
+    role: editing?.role ?? "Employee",
+    department: editing?.department ?? "Commercial",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const valid = f.name.trim() && f.email.trim();
+  const valid = editing ? !!f.name.trim() : f.name.trim() && f.email.trim();
 
   return (
     <Modal
-      title="Add Employee"
-      subtitle="Add a team member"
+      title={editing ? "Edit Employee" : "Add Employee"}
+      subtitle={editing ? "Update role & department" : "Add a team member"}
       onClose={closeModal}
       footer={
         <>
@@ -246,16 +267,24 @@ function EmployeeForm() {
           <Button
             disabled={!valid}
             onClick={() => {
-              addEmployee({
-                name: f.name.trim(),
-                email: f.email.trim(),
-                role: f.role as "Super Admin" | "Manager" | "Employee",
-                department: f.department,
-              });
+              if (editing) {
+                updateEmployee(editing.id, {
+                  name: f.name.trim(),
+                  role: f.role as "Super Admin" | "Manager" | "Employee",
+                  department: f.department,
+                });
+              } else {
+                addEmployee({
+                  name: f.name.trim(),
+                  email: f.email.trim(),
+                  role: f.role as "Super Admin" | "Manager" | "Employee",
+                  department: f.department,
+                });
+              }
               closeModal();
             }}
           >
-            Add Employee
+            {editing ? "Save Changes" : "Add Employee"}
           </Button>
         </>
       }
@@ -265,7 +294,13 @@ function EmployeeForm() {
           <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Priya Sharma" />
         </Field>
         <Field label="Email">
-          <Input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="name@estatein.in" />
+          <Input
+            value={f.email}
+            onChange={(e) => set("email", e.target.value)}
+            placeholder="name@estatein.in"
+            disabled={!!editing}
+            className={editing ? "bg-slate-50 text-slate-400" : undefined}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Role">
@@ -289,22 +324,23 @@ function EmployeeForm() {
 }
 
 function VisitForm() {
-  const { employees, properties, closeModal, addSiteVisit } = useStore();
+  const { employees, properties, closeModal, addSiteVisit, updateSiteVisit, modalData } = useStore();
+  const editing = modalData as SiteVisit | null;
   const [f, setF] = useState({
-    property: properties[0]?.name ?? "",
-    client: "",
-    employee: employees[0]?.name ?? "",
-    date: new Date().toISOString().slice(0, 10),
-    time: "11:00",
-    area: "",
+    property: editing?.property ?? properties[0]?.name ?? "",
+    client: editing?.client ?? "",
+    employee: editing?.employee ?? employees[0]?.name ?? "",
+    date: editing?.date ?? new Date().toISOString().slice(0, 10),
+    time: editing?.time ?? "11:00",
+    area: editing?.area ?? "",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   const valid = f.client.trim() && f.property && f.date;
 
   return (
     <Modal
-      title="Schedule Site Visit"
-      subtitle="Book a property viewing"
+      title={editing ? "Edit Site Visit" : "Schedule Site Visit"}
+      subtitle={editing ? "Update this viewing" : "Book a property viewing"}
       onClose={closeModal}
       footer={
         <>
@@ -315,18 +351,20 @@ function VisitForm() {
             disabled={!valid}
             onClick={() => {
               const prop = properties.find((p) => p.name === f.property);
-              addSiteVisit({
+              const payload = {
                 property: f.property,
                 client: f.client.trim(),
                 employee: f.employee,
                 date: f.date,
                 time: f.time,
                 area: f.area.trim() || (prop ? `${prop.area}, ${prop.city}` : "—"),
-              });
+              };
+              if (editing) updateSiteVisit(editing.id, payload);
+              else addSiteVisit(payload);
               closeModal();
             }}
           >
-            Schedule Visit
+            {editing ? "Save Changes" : "Schedule Visit"}
           </Button>
         </>
       }
@@ -351,6 +389,105 @@ function VisitForm() {
           </Field>
         </div>
         <Field label="Assign to">
+          <Select value={f.employee} onChange={(e) => set("employee", e.target.value)}>
+            {employees.map((emp) => (
+              <option key={emp.id}>{emp.name}</option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+function DealForm() {
+  const { employees, properties, closeModal, addDeal, updateDeal, modalData } = useStore();
+  const editing = modalData as Deal | null;
+  const [f, setF] = useState({
+    client: editing?.client ?? "",
+    property: editing?.property ?? properties[0]?.name ?? "",
+    amount: editing ? String(editing.amount) : "",
+    brokerage: editing ? String(editing.brokerage) : "",
+    closingDate: editing?.closingDate ?? new Date().toISOString().slice(0, 10),
+    status: editing?.status ?? "Won",
+    employee: editing?.employee ?? employees[0]?.name ?? "",
+    lostReason: editing?.lostReason ?? "",
+  });
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const isWon = f.status === "Won";
+  const valid =
+    f.client.trim() && f.property && f.closingDate && (isWon || f.lostReason.trim());
+
+  return (
+    <Modal
+      title={editing ? "Edit Deal" : "Add Deal"}
+      subtitle="Record a closed deal — won or lost"
+      onClose={closeModal}
+      footer={
+        <>
+          <Button variant="secondary" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!valid}
+            onClick={() => {
+              const payload = {
+                client: f.client.trim(),
+                property: f.property,
+                amount: isWon ? Number(f.amount) || 0 : 0,
+                brokerage: isWon ? Number(f.brokerage) || 0 : 0,
+                closingDate: f.closingDate,
+                status: f.status as "Won" | "Lost",
+                employee: f.employee,
+                lostReason: isWon ? undefined : f.lostReason.trim(),
+              };
+              if (editing) updateDeal(editing.id, payload);
+              else addDeal(payload);
+              closeModal();
+            }}
+          >
+            {editing ? "Save Changes" : "Add Deal"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Client">
+          <Input value={f.client} onChange={(e) => set("client", e.target.value)} placeholder="e.g. Vertex Capital" />
+        </Field>
+        <Field label="Property">
+          <Select value={f.property} onChange={(e) => set("property", e.target.value)}>
+            {properties.map((p) => (
+              <option key={p.id}>{p.name}</option>
+            ))}
+          </Select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Outcome">
+            <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
+              <option>Won</option>
+              <option>Lost</option>
+            </Select>
+          </Field>
+          <Field label="Closing date">
+            <Input type="date" value={f.closingDate} onChange={(e) => set("closingDate", e.target.value)} />
+          </Field>
+        </div>
+        {isWon ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Deal amount (₹)">
+              <Input type="number" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="9600000" />
+            </Field>
+            <Field label="Brokerage (₹)">
+              <Input type="number" value={f.brokerage} onChange={(e) => set("brokerage", e.target.value)} placeholder="480000" />
+            </Field>
+          </div>
+        ) : (
+          <Field label="Lost reason">
+            <Input value={f.lostReason} onChange={(e) => set("lostReason", e.target.value)} placeholder="e.g. Competitor / Budget Issue" />
+          </Field>
+        )}
+        <Field label="Agent">
           <Select value={f.employee} onChange={(e) => set("employee", e.target.value)}>
             {employees.map((emp) => (
               <option key={emp.id}>{emp.name}</option>

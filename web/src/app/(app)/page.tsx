@@ -23,6 +23,10 @@ export default function DashboardPage() {
     .filter((d) => d.status === "Won")
     .reduce((s, d) => s + d.brokerage, 0);
   const pipelineValue = leads.reduce((s, l) => s + l.budget, 0);
+  const wonDeals = deals.filter((d) => d.status === "Won").length;
+  const conversionRate = leads.length
+    ? Math.round((wonDeals / (leads.length + wonDeals)) * 100)
+    : 0;
 
   const topPerformers = [...employees]
     .filter((e) => e.role !== "Super Admin")
@@ -42,7 +46,7 @@ export default function DashboardPage() {
         <KpiCard label="Total Brokerage Revenue" value={formatINR(totalRevenue)} delta={12} icon={Wallet} tint="brand" />
         <KpiCard label="Active Leads" value={String(leads.length)} delta={8} icon={Users} tint="sky" />
         <KpiCard label="Avg. Response Time" value={`${baseMetrics.avgResponseMins} min`} delta={-22} icon={Timer} tint="emerald" />
-        <KpiCard label="Lead → Deal Conversion" value={`${Math.round(baseMetrics.conversionRate * 100)}%`} delta={5} icon={TrendingUp} tint="amber" />
+        <KpiCard label="Lead → Deal Conversion" value={`${conversionRate}%`} delta={5} icon={TrendingUp} tint="amber" />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">

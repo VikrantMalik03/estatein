@@ -4,7 +4,6 @@ import { Wallet, Users, Layers, Target } from "lucide-react";
 import { Card, PageHeader, Avatar } from "@/components/ui";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
-import { baseMetrics } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { formatINR } from "@/lib/utils";
 
@@ -17,6 +16,7 @@ export default function ReportsPage() {
     .filter((d) => d.status === "Won")
     .reduce((s, d) => s + d.amount, 0);
   const pipelineValue = leads.reduce((s, l) => s + l.budget, 0);
+  const qualifiedLeads = leads.filter((l) => l.stage === "Qualified").length;
 
   return (
     <>
@@ -27,9 +27,9 @@ export default function ReportsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Closed Revenue" value={formatINR(totalRevenue)} icon={Wallet} tint="brand" />
-        <KpiCard label="Total Leads" value={String(baseMetrics.totalLeads)} icon={Users} tint="sky" />
+        <KpiCard label="Total Leads" value={String(leads.length)} icon={Users} tint="sky" />
         <KpiCard label="Pipeline Value" value={formatINR(pipelineValue)} icon={Layers} tint="amber" />
-        <KpiCard label="Qualified Leads" value={String(baseMetrics.qualifiedLeads)} icon={Target} tint="emerald" />
+        <KpiCard label="Qualified Leads" value={String(qualifiedLeads)} icon={Target} tint="emerald" />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">

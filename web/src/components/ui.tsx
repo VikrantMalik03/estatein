@@ -166,6 +166,43 @@ export function Modal({
   );
 }
 
+/** Confirmation dialog for destructive actions (delete). */
+export function ConfirmModal({
+  title,
+  message,
+  confirmLabel = "Delete",
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            onClick={onConfirm}
+            className="bg-rose-600 text-white shadow-sm hover:bg-rose-700"
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">{message}</p>
+    </Modal>
+  );
+}
+
 /** Labelled form field wrapper. */
 export function Field({
   label,

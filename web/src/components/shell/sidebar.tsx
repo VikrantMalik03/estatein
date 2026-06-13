@@ -2,31 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Users,
-  Building2,
-  CalendarCheck,
-  Handshake,
-  Activity,
-  UserCog,
-  BarChart3,
-  DoorOpen,
-  Sparkles,
-} from "lucide-react";
+import { Building2, Sparkles } from "lucide-react";
+import { NAV_ITEMS } from "./nav-items";
 import { cn } from "@/lib/utils";
-
-const nav = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/leads", label: "Leads", icon: Users },
-  { href: "/properties", label: "Properties", icon: Building2 },
-  { href: "/rooms", label: "Conference Rooms", icon: DoorOpen },
-  { href: "/site-visits", label: "Site Visits", icon: CalendarCheck },
-  { href: "/deals", label: "Deals", icon: Handshake },
-  { href: "/activities", label: "Activities", icon: Activity },
-  { href: "/employees", label: "Employees", icon: UserCog },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
-];
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -46,7 +24,7 @@ export function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 space-y-1 px-3 py-4">
-        {nav.map((item) => {
+        {NAV_ITEMS.map((item) => {
           const active =
             item.href === "/"
               ? pathname === "/"

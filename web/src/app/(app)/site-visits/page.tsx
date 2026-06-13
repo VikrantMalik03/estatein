@@ -1,12 +1,15 @@
 "use client";
 
-import { Plus, MapPin, Clock, User } from "lucide-react";
-import { Card, Avatar, PageHeader, Button, Badge } from "@/components/ui";
+import { useState } from "react";
+import { Plus, MapPin, Clock, User, Pencil, Trash2 } from "lucide-react";
+import { Card, Avatar, PageHeader, Button, Badge, ConfirmModal } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { formatDate } from "@/lib/utils";
+import type { SiteVisit } from "@/lib/data";
 
 export default function SiteVisitsPage() {
-  const { siteVisits, openModal } = useStore();
+  const { siteVisits, openModal, deleteSiteVisit } = useStore();
+  const [confirming, setConfirming] = useState<SiteVisit | null>(null);
 
   const sorted = [...siteVisits].sort((a, b) =>
     (a.date + a.time).localeCompare(b.date + b.time)
@@ -35,7 +38,22 @@ export default function SiteVisitsPage() {
             <Card key={v.id} className="p-5 transition-shadow hover:shadow-md">
               <div className="flex items-center justify-between">
                 <Badge className="bg-brand-50 text-brand-700">{formatDate(v.date)}</Badge>
-                <span className="text-xs text-slate-400">{v.id}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => openModal("visit", v)}
+                    className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    aria-label="Edit site visit"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setConfirming(v)}
+                    className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label="Delete site visit"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <h3 className="mt-3 text-sm font-semibold text-slate-900">{v.property}</h3>
               <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -60,6 +78,15 @@ export default function SiteVisitsPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {confirming && (
+        <ConfirmModal
+          title="Delete site visit?"
+          message={`This removes the visit for "${confirming.client}" at ${confirming.property}.`}
+          onConfirm={() => { deleteSiteVisit(confirming.id); setConfirming(null); }}
+          onClose={() => setConfirming(null)}
+        />
       )}
     </>
   );

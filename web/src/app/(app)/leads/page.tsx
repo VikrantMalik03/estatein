@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Mail, Globe, PencilLine, AlertCircle, SlidersHorizontal } from "lucide-react";
-import { Card, Badge, Avatar, PageHeader, Button, Select } from "@/components/ui";
+import { Plus, Mail, Globe, PencilLine, AlertCircle, SlidersHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Card, Badge, Avatar, PageHeader, Button, Select, ConfirmModal } from "@/components/ui";
 import { PIPELINE_STAGES, type Lead, type LeadStage } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { formatINR, cn } from "@/lib/utils";
@@ -12,9 +12,13 @@ const sourceIcon = { Email: Mail, Website: Globe, Manual: PencilLine };
 function LeadCard({
   lead,
   onDragStart,
+  onEdit,
+  onDelete,
 }: {
   lead: Lead;
   onDragStart: (id: string) => void;
+  onEdit: (l: Lead) => void;
+  onDelete: (l: Lead) => void;
 }) {
   const SourceIcon = sourceIcon[lead.source];
   return (
@@ -51,19 +55,35 @@ function LeadCard({
       <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
         <Avatar name={lead.assignedTo} className="h-6 w-6 text-[10px]" />
         <span className="truncate text-xs text-slate-500">{lead.assignedTo}</span>
-        <span className="ml-auto text-xs text-slate-400">{lead.id}</span>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            onClick={(e) => { e.stopPropagation(); onEdit(lead); }}
+            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Edit lead"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(lead); }}
+            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+            aria-label="Delete lead"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </Card>
   );
 }
 
 export default function LeadsPage() {
-  const { leads, moveLead, openModal } = useStore();
+  const { leads, moveLead, openModal, deleteLead } = useStore();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<LeadStage | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [purpose, setPurpose] = useState("All");
   const [source, setSource] = useState("All");
+  const [confirming, setConfirming] = useState<Lead | null>(null);
 
   const filtered = leads.filter(
     (l) =>
@@ -165,7 +185,13 @@ export default function LeadsPage() {
                   <p className="px-2 py-6 text-center text-xs text-slate-400">Drop here</p>
                 ) : (
                   items.map((lead) => (
-                    <LeadCard key={lead.id} lead={lead} onDragStart={setDragId} />
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      onDragStart={setDragId}
+                      onEdit={(l) => openModal("lead", l)}
+                      onDelete={(l) => setConfirming(l)}
+                    />
                   ))
                 )}
               </div>
@@ -173,6 +199,15 @@ export default function LeadsPage() {
           );
         })}
       </div>
+
+      {confirming && (
+        <ConfirmModal
+          title="Delete lead?"
+          message={`This permanently removes "${confirming.name}" from the pipeline.`}
+          onConfirm={() => { deleteLead(confirming.id); setConfirming(null); }}
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </>
   );
 }
