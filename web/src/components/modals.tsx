@@ -5,9 +5,9 @@ import { Modal, Field, Input, Select, Button } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import type { Lead, Property, Employee, SiteVisit, Deal } from "@/lib/data";
 
-const PROPERTY_STATUSES = ["Available", "Reserved", "Sold", "Leased"];
-
-const PROPERTY_TYPES = ["Office", "Apartment", "Villa", "Retail", "Warehouse"];
+const SPACE_STATUSES = ["Available", "Reserved", "Sold", "Leased"];
+const SPACE_TYPES = ["Coworking", "Managed Office", "Private Cabin", "Virtual Office"];
+const TIMELINES = ["Immediate", "Within 1 month", "1–3 months", "Flexible"];
 
 /** Reads store.modal and renders the matching form. Mounted once in layout. */
 export function Modals() {
@@ -25,22 +25,23 @@ function LeadForm() {
   const editing = modalData as Lead | null;
   const [f, setF] = useState({
     name: editing?.name ?? "",
+    company: editing?.company ?? "",
     email: editing?.email ?? "",
     mobile: editing?.mobile ?? "",
-    propertyType: editing?.propertyType ?? "Office",
-    location: editing?.location ?? "",
-    area: editing?.area ?? "",
-    budget: editing ? String(editing.budget) : "",
-    purpose: editing?.purpose ?? "Lease",
+    seatsRequired: editing ? String(editing.seatsRequired) : "",
+    budget: editing && editing.budget ? String(editing.budget) : "",
+    preferredLocation: editing?.preferredLocation ?? "",
+    moveInTimeline: editing?.moveInTimeline ?? "Within 1 month",
+    message: editing?.message ?? "",
     assignedTo: editing?.assignedTo ?? employees[0]?.name ?? "",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const valid = f.name.trim() && f.location.trim() && f.assignedTo;
+  const valid = f.name.trim() && f.email.trim() && Number(f.seatsRequired) > 0;
 
   return (
     <Modal
-      title={editing ? "Edit Lead" : "New Lead"}
-      subtitle={editing ? "Update this lead's details" : "Capture an inquiry into the pipeline"}
+      title={editing ? "Edit Enquiry" : "New Enquiry"}
+      subtitle={editing ? "Update this client's details" : "Capture a client requirement into the pipeline"}
       onClose={closeModal}
       footer={
         <>
@@ -52,13 +53,14 @@ function LeadForm() {
             onClick={() => {
               const payload = {
                 name: f.name.trim(),
+                company: f.company.trim() || undefined,
                 email: f.email.trim(),
                 mobile: f.mobile.trim(),
-                propertyType: f.propertyType,
-                location: f.location.trim(),
-                area: f.area.trim() || "—",
+                seatsRequired: Number(f.seatsRequired) || 0,
                 budget: Number(f.budget) || 0,
-                purpose: f.purpose as "Lease" | "Purchase",
+                preferredLocation: f.preferredLocation.trim(),
+                moveInTimeline: f.moveInTimeline,
+                message: f.message.trim() || undefined,
                 assignedTo: f.assignedTo,
               };
               if (editing) updateLead(editing.id, payload);
@@ -66,58 +68,59 @@ function LeadForm() {
               closeModal();
             }}
           >
-            {editing ? "Save Changes" : "Create Lead"}
+            {editing ? "Save Changes" : "Create Enquiry"}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Client / Company name">
-          <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Ahuja Industries" />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Contact name">
+            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Rohan Gupta" />
+          </Field>
+          <Field label="Company">
+            <Input value={f.company} onChange={(e) => set("company", e.target.value)} placeholder="e.g. Acme Pvt Ltd" />
+          </Field>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Email">
-            <Input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="name@company.in" />
+            <Input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="name@company.com" />
           </Field>
           <Field label="Mobile">
             <Input value={f.mobile} onChange={(e) => set("mobile", e.target.value)} placeholder="+91 98XXX XXXXX" />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Property type">
-            <Select value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
-              {PROPERTY_TYPES.map((t) => (
+          <Field label="Seats required">
+            <Input type="number" value={f.seatsRequired} onChange={(e) => set("seatsRequired", e.target.value)} placeholder="10" />
+          </Field>
+          <Field label="Monthly budget (₹, optional)">
+            <Input type="number" value={f.budget} onChange={(e) => set("budget", e.target.value)} placeholder="95000" />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Preferred location">
+            <Input value={f.preferredLocation} onChange={(e) => set("preferredLocation", e.target.value)} placeholder="e.g. Noida / Sector 16" />
+          </Field>
+          <Field label="Move-in timeline">
+            <Select value={f.moveInTimeline} onChange={(e) => set("moveInTimeline", e.target.value)}>
+              {TIMELINES.map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Purpose">
-            <Select value={f.purpose} onChange={(e) => set("purpose", e.target.value)}>
-              <option>Lease</option>
-              <option>Purchase</option>
-            </Select>
-          </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Location">
-            <Input value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Noida Sector 62" />
-          </Field>
-          <Field label="Area">
-            <Input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. 5,000 sqft" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Budget (₹)">
-            <Input type="number" value={f.budget} onChange={(e) => set("budget", e.target.value)} placeholder="4800000" />
-          </Field>
-          <Field label="Assign to">
-            <Select value={f.assignedTo} onChange={(e) => set("assignedTo", e.target.value)}>
-              {employees.map((emp) => (
-                <option key={emp.id}>{emp.name}</option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+        <Field label="Requirement / message">
+          <Input value={f.message} onChange={(e) => set("message", e.target.value)} placeholder="Any specific needs…" />
+        </Field>
+        <Field label="Assign to">
+          <Select value={f.assignedTo} onChange={(e) => set("assignedTo", e.target.value)}>
+            {employees.length === 0 && <option value="">Unassigned</option>}
+            {employees.map((emp) => (
+              <option key={emp.id}>{emp.name}</option>
+            ))}
+          </Select>
+        </Field>
       </div>
     </Modal>
   );
@@ -128,24 +131,27 @@ function PropertyForm() {
   const editing = modalData as Property | null;
   const [f, setF] = useState({
     name: editing?.name ?? "",
-    builder: editing?.builder ?? "",
     city: editing?.city ?? "",
-    area: editing?.area ?? "",
-    type: editing?.type ?? "Office",
-    carpetArea: editing ? String(editing.carpetArea) : "",
-    furnishing: editing?.furnishing ?? "Unfurnished",
-    price: editing ? String(editing.price) : "",
-    priceType: editing?.priceType ?? "Lease",
-    parking: editing ? String(editing.parking) : "",
+    sector: editing?.sector ?? "",
+    address: editing?.address ?? "",
+    type: editing?.type ?? "Coworking",
+    totalSeats: editing ? String(editing.totalSeats) : "",
+    occupiedSeats: editing ? String(editing.occupiedSeats) : "",
+    pricePerSeat: editing ? String(editing.pricePerSeat) : "",
+    priceNote: editing?.priceNote ?? "+GST",
+    distanceFromMetro: editing?.distanceFromMetro ?? "",
+    amenities: editing?.amenities.join(", ") ?? "",
+    contactName: editing?.contactName ?? "",
+    contactPhone: editing?.contactPhone ?? "",
     status: editing?.status ?? "Available",
   });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const valid = f.name.trim() && f.city.trim() && f.price;
+  const valid = f.name.trim() && f.city.trim() && Number(f.totalSeats) > 0 && f.pricePerSeat;
 
   return (
     <Modal
-      title={editing ? "Edit Property" : "Add Property"}
-      subtitle={editing ? "Update this listing" : "Add a unit to the inventory"}
+      title={editing ? "Edit Space" : "Add Space"}
+      subtitle={editing ? "Update this location" : "Add a coworking location to the inventory"}
       onClose={closeModal}
       footer={
         <>
@@ -157,15 +163,18 @@ function PropertyForm() {
             onClick={() => {
               const payload = {
                 name: f.name.trim(),
-                builder: f.builder.trim() || "—",
                 city: f.city.trim(),
-                area: f.area.trim() || f.city.trim(),
+                sector: f.sector.trim(),
+                address: f.address.trim(),
                 type: f.type,
-                carpetArea: Number(f.carpetArea) || 0,
-                furnishing: f.furnishing as "Furnished" | "Unfurnished" | "Semi-Furnished",
-                price: Number(f.price) || 0,
-                priceType: f.priceType as "Sale" | "Lease",
-                parking: Number(f.parking) || 0,
+                totalSeats: Number(f.totalSeats) || 0,
+                occupiedSeats: Number(f.occupiedSeats) || 0,
+                pricePerSeat: Number(f.pricePerSeat) || 0,
+                priceNote: f.priceNote.trim(),
+                distanceFromMetro: f.distanceFromMetro.trim(),
+                amenities: f.amenities.split(",").map((a) => a.trim()).filter(Boolean),
+                contactName: f.contactName.trim(),
+                contactPhone: f.contactPhone.trim(),
                 status: f.status as "Available" | "Reserved" | "Sold" | "Leased",
               };
               if (editing) updateProperty(editing.id, payload);
@@ -173,68 +182,68 @@ function PropertyForm() {
               closeModal();
             }}
           >
-            {editing ? "Save Changes" : "Add Property"}
+            {editing ? "Save Changes" : "Add Space"}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Property name">
-          <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Prestige Tech Park" />
+        <Field label="Space name">
+          <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Supremework Coworking" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Builder">
-            <Input value={f.builder} onChange={(e) => set("builder", e.target.value)} placeholder="e.g. Prestige Group" />
-          </Field>
           <Field label="City">
-            <Input value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Bangalore" />
+            <Input value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Noida" />
+          </Field>
+          <Field label="Sector / locality">
+            <Input value={f.sector} onChange={(e) => set("sector", e.target.value)} placeholder="e.g. Film City, Sector 16A" />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Area / locality">
-            <Input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. Whitefield" />
+        <Field label="Full address">
+          <Input value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="Plot no…, Tower, Floor, Sector, City" />
+        </Field>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Total seats">
+            <Input type="number" value={f.totalSeats} onChange={(e) => set("totalSeats", e.target.value)} placeholder="337" />
+          </Field>
+          <Field label="Occupied">
+            <Input type="number" value={f.occupiedSeats} onChange={(e) => set("occupiedSeats", e.target.value)} placeholder="64" />
           </Field>
           <Field label="Type">
             <Select value={f.type} onChange={(e) => set("type", e.target.value)}>
-              {PROPERTY_TYPES.map((t) => (
+              {SPACE_TYPES.map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </Select>
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Carpet area (sqft)">
-            <Input type="number" value={f.carpetArea} onChange={(e) => set("carpetArea", e.target.value)} placeholder="5200" />
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Price / seat (₹)">
+            <Input type="number" value={f.pricePerSeat} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="9500" />
           </Field>
-          <Field label="Parking">
-            <Input type="number" value={f.parking} onChange={(e) => set("parking", e.target.value)} placeholder="6" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Furnishing">
-            <Select value={f.furnishing} onChange={(e) => set("furnishing", e.target.value)}>
-              <option>Unfurnished</option>
-              <option>Semi-Furnished</option>
-              <option>Furnished</option>
-            </Select>
-          </Field>
-          <Field label="Listing type">
-            <Select value={f.priceType} onChange={(e) => set("priceType", e.target.value)}>
-              <option>Lease</option>
-              <option>Sale</option>
-            </Select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Price (₹)">
-            <Input type="number" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="5200000" />
+          <Field label="Price note">
+            <Input value={f.priceNote} onChange={(e) => set("priceNote", e.target.value)} placeholder="+GST" />
           </Field>
           <Field label="Status">
             <Select value={f.status} onChange={(e) => set("status", e.target.value)}>
-              {PROPERTY_STATUSES.map((s) => (
+              {SPACE_STATUSES.map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </Select>
+          </Field>
+        </div>
+        <Field label="Distance from metro">
+          <Input value={f.distanceFromMetro} onChange={(e) => set("distanceFromMetro", e.target.value)} placeholder="e.g. 500 m from Sector 18 metro" />
+        </Field>
+        <Field label="Amenities (comma-separated)">
+          <Input value={f.amenities} onChange={(e) => set("amenities", e.target.value)} placeholder="Wi-Fi, AC, Tea & coffee, Meeting rooms" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Contact name">
+            <Input value={f.contactName} onChange={(e) => set("contactName", e.target.value)} placeholder="e.g. Anuj Kashyap" />
+          </Field>
+          <Field label="Contact phone">
+            <Input value={f.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} placeholder="e.g. 8826250824" />
           </Field>
         </div>
       </div>
@@ -357,7 +366,7 @@ function VisitForm() {
                 employee: f.employee,
                 date: f.date,
                 time: f.time,
-                area: f.area.trim() || (prop ? `${prop.area}, ${prop.city}` : "—"),
+                area: f.area.trim() || (prop ? `${prop.sector}, ${prop.city}` : "—"),
               };
               if (editing) updateSiteVisit(editing.id, payload);
               else addSiteVisit(payload);

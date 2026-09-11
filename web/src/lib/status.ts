@@ -19,6 +19,13 @@ export const propertyStatusStyles: Record<string, string> = {
   Leased: "bg-sky-100 text-sky-700",
 };
 
+export const proposalStatusStyles: Record<string, string> = {
+  Sent: "bg-emerald-100 text-emerald-700",
+  Pending: "bg-amber-100 text-amber-700",
+  Failed: "bg-rose-100 text-rose-700",
+  Manual: "bg-slate-100 text-slate-600",
+};
+
 export const dealStatusStyles: Record<string, string> = {
   Won: "bg-emerald-100 text-emerald-700",
   Lost: "bg-rose-100 text-rose-700",

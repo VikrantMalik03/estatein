@@ -3,7 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from "@/lib/config";
 
 /** Routes that are always public (no auth required). */
-const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/auth",
+  "/enquiry", // public client enquiry form
+  "/api/enquiry", // public enquiry submission endpoint
+  "/api/cron", // scheduled jobs (protected by CRON_SECRET, not session)
+];
 
 /**
  * Refreshes the Supabase auth session on every request and guards the app.

@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
+  // nodemailer uses Node.js built-ins (net, tls, dns) that must not be bundled.
+  serverExternalPackages: ["nodemailer"],
 };
 
 export default nextConfig;

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { processEnquiry } from "@/lib/enquiry";
 import { toLead, toProperty, toBooking, toVisit, toDeal } from "@/lib/map";
 import type { Lead, Property, Booking, SiteVisit, Deal } from "@/lib/data";
 
@@ -23,23 +25,40 @@ async function notify(orgId: string, userId: string | undefined, title: string, 
   await supabase.from("notifications").insert({ org_id: orgId, user_id: userId ?? null, title, detail, read: false });
 }
 
-export async function createLeadAction(input: {
-  name: string; email?: string; mobile?: string; propertyType: string; location: string;
-  area?: string; budget?: number; purpose: Lead["purpose"]; assignedTo: string;
-}) {
+type LeadInput = {
+  name: string; email?: string; mobile?: string; company?: string;
+  seatsRequired?: number; budget?: number; preferredLocation?: string;
+  moveInTimeline?: string; message?: string; assignedTo: string;
+};
+
+export async function createLeadAction(input: LeadInput) {
   const { supabase, orgId } = await org();
   if (!orgId) return null;
+  const hasEmail = !!(input.email?.trim());
   const { data } = await supabase.from("leads").insert({
-    org_id: orgId, name: input.name, email: input.email ?? "", mobile: input.mobile ?? "",
-    property_type: input.propertyType, location: input.location, area: input.area ?? "",
-    budget: input.budget ?? 0, purpose: input.purpose, stage: "New", source: "Manual",
+    org_id: orgId, name: input.name, company: input.company ?? null,
+    email: input.email ?? "", mobile: input.mobile ?? "",
+    seats_required: input.seatsRequired ?? 0, budget: input.budget ?? 0,
+    preferred_location: input.preferredLocation ?? "", move_in_timeline: input.moveInTimeline ?? "",
+    message: input.message ?? "", stage: "New", source: "Manual",
     assigned_to: input.assignedTo, missing_info: [],
+    proposal_status: hasEmail ? "Pending" : "Manual",
   }).select().single();
   if (!data) return null;
-  await logActivity(orgId, { type: "Lead", title: "New lead created", detail: `${input.name} · ${input.propertyType} · ${input.location}`, employee: input.assignedTo });
-  await notify(orgId, undefined, "New lead created", `${input.name} added to the pipeline`);
+
+  // Fire the proposal pipeline immediately when an email address was provided.
+  if (hasEmail) {
+    const admin = createAdminClient();
+    await processEnquiry(admin, orgId, data);
+  }
+
+  await logActivity(orgId, { type: "Lead", title: "New enquiry created", detail: `${input.name} · ${input.seatsRequired ?? 0} seats · ${input.preferredLocation ?? "—"}`, employee: input.assignedTo });
+  await notify(orgId, undefined, "New enquiry created", `${input.name} added to the pipeline`);
   revalidatePath("/leads"); revalidatePath("/");
-  return toLead(data);
+
+  // Re-fetch so the returned lead reflects the proposal_status set by processEnquiry.
+  const { data: fresh } = await supabase.from("leads").select("*").eq("id", data.id).single();
+  return fresh ? toLead(fresh) : toLead(data);
 }
 
 export async function moveLeadAction(id: string, stage: Lead["stage"]) {
@@ -49,18 +68,25 @@ export async function moveLeadAction(id: string, stage: Lead["stage"]) {
   revalidatePath("/leads"); revalidatePath("/");
 }
 
-export async function createPropertyAction(input: Omit<Property, "id" | "image">) {
+type PropertyInput = Omit<Property, "id" | "image" | "vacantSeats">;
+
+const propertyRow = (p: PropertyInput) => ({
+  name: p.name, city: p.city, sector: p.sector, address: p.address, type: p.type,
+  total_seats: p.totalSeats, occupied_seats: p.occupiedSeats, price_per_seat: p.pricePerSeat,
+  price_note: p.priceNote, distance_from_metro: p.distanceFromMetro, amenities: p.amenities,
+  contact_name: p.contactName, contact_phone: p.contactPhone, status: p.status,
+});
+
+export async function createPropertyAction(input: PropertyInput) {
   const { supabase, orgId } = await org();
   if (!orgId) return null;
   const covers = ["from-indigo-500 to-blue-500","from-emerald-500 to-teal-500","from-amber-500 to-orange-500","from-rose-500 to-pink-500","from-violet-500 to-purple-500","from-sky-500 to-cyan-500"];
   const { data } = await supabase.from("properties").insert({
-    org_id: orgId, name: input.name, builder: input.builder, city: input.city, area: input.area,
-    type: input.type, carpet_area: input.carpetArea, furnishing: input.furnishing, price: input.price,
-    price_type: input.priceType, parking: input.parking, status: input.status,
+    org_id: orgId, ...propertyRow(input),
     image: covers[Math.floor(Math.random() * covers.length)],
   }).select().single();
   if (!data) return null;
-  await notify(orgId, undefined, "Property added", `${input.name} added to inventory`);
+  await notify(orgId, undefined, "Space added", `${input.name} added to inventory`);
   revalidatePath("/properties");
   return toProperty(data);
 }
@@ -131,29 +157,24 @@ export async function createDealAction(input: Omit<Deal, "id">) {
 
 // ---------------------------------------------------------------- updates ----
 
-export async function updateLeadAction(id: string, input: {
-  name: string; email?: string; mobile?: string; propertyType: string; location: string;
-  area?: string; budget?: number; purpose: Lead["purpose"]; assignedTo: string;
-}) {
+export async function updateLeadAction(id: string, input: LeadInput) {
   const { supabase, orgId } = await org();
   if (!orgId) return null;
   const { data } = await supabase.from("leads").update({
-    name: input.name, email: input.email ?? "", mobile: input.mobile ?? "",
-    property_type: input.propertyType, location: input.location, area: input.area ?? "",
-    budget: input.budget ?? 0, purpose: input.purpose, assigned_to: input.assignedTo,
+    name: input.name, company: input.company ?? null, email: input.email ?? "", mobile: input.mobile ?? "",
+    seats_required: input.seatsRequired ?? 0, budget: input.budget ?? 0,
+    preferred_location: input.preferredLocation ?? "", move_in_timeline: input.moveInTimeline ?? "",
+    message: input.message ?? "", assigned_to: input.assignedTo,
   }).eq("id", id).select().single();
   revalidatePath("/leads"); revalidatePath("/");
   return data ? toLead(data) : null;
 }
 
-export async function updatePropertyAction(id: string, input: Omit<Property, "id" | "image">) {
+export async function updatePropertyAction(id: string, input: PropertyInput) {
   const { supabase, orgId } = await org();
   if (!orgId) return null;
-  const { data } = await supabase.from("properties").update({
-    name: input.name, builder: input.builder, city: input.city, area: input.area,
-    type: input.type, carpet_area: input.carpetArea, furnishing: input.furnishing, price: input.price,
-    price_type: input.priceType, parking: input.parking, status: input.status,
-  }).eq("id", id).select().single();
+  const { data } = await supabase.from("properties").update(propertyRow(input))
+    .eq("id", id).select().single();
   revalidatePath("/properties");
   return data ? toProperty(data) : null;
 }

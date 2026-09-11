@@ -49,15 +49,16 @@ export function Topbar() {
     ? leads.filter(
         (l) =>
           l.name.toLowerCase().includes(ql) ||
-          l.location.toLowerCase().includes(ql) ||
-          l.propertyType.toLowerCase().includes(ql)
+          (l.company ?? "").toLowerCase().includes(ql) ||
+          l.preferredLocation.toLowerCase().includes(ql) ||
+          l.email.toLowerCase().includes(ql)
       ).slice(0, 4)
     : [];
   const propHits = ql
     ? properties.filter(
         (p) =>
           p.name.toLowerCase().includes(ql) ||
-          p.area.toLowerCase().includes(ql) ||
+          p.sector.toLowerCase().includes(ql) ||
           p.city.toLowerCase().includes(ql)
       ).slice(0, 4)
     : [];
@@ -79,7 +80,7 @@ export function Topbar() {
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search leads, properties, localities…"
+          placeholder="Search enquiries, spaces, locations…"
           className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
         />
         {ql && (
@@ -104,7 +105,7 @@ export function Topbar() {
                     <span className="flex-1 truncate text-sm text-slate-700">
                       {l.name}
                     </span>
-                    <span className="text-xs text-slate-400">{l.location}</span>
+                    <span className="text-xs text-slate-400">{l.preferredLocation}</span>
                   </button>
                 ))}
               </div>
@@ -112,7 +113,7 @@ export function Topbar() {
             {propHits.length > 0 && (
               <div className="py-1.5">
                 <p className="px-4 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                  Properties
+                  Spaces
                 </p>
                 {propHits.map((p) => (
                   <button
@@ -125,7 +126,7 @@ export function Topbar() {
                       {p.name}
                     </span>
                     <span className="text-xs text-slate-400">
-                      {p.area}, {p.city}
+                      {p.sector}, {p.city}
                     </span>
                   </button>
                 ))}
@@ -141,7 +142,7 @@ export function Topbar() {
           className="hidden items-center gap-2 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700 sm:inline-flex"
         >
           <Plus className="h-4 w-4" />
-          New Lead
+          New Enquiry
         </button>
 
         {/* Notifications */}

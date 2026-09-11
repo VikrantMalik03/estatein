@@ -27,6 +27,15 @@ type ModalKind = "lead" | "property" | "employee" | "visit" | "deal" | null;
 type ModalData = Lead | Property | Employee | SiteVisit | Deal | null;
 type State = Snapshot;
 
+/** Editable enquiry fields (auto fields like stage/proposalStatus are derived). */
+export type LeadInput = {
+  name: string; email: string; mobile: string; company?: string;
+  seatsRequired: number; budget: number; preferredLocation: string;
+  moveInTimeline: string; message?: string; assignedTo: string;
+};
+/** Editable space fields (vacantSeats is derived, image is auto-assigned). */
+export type PropertyInput = Omit<Property, "id" | "image" | "vacantSeats">;
+
 const seed = (): State => ({
   leads: seedLeads, properties: seedProperties, conferenceRooms: seedRooms, deals: seedDeals,
   employees: seedEmployees, bookings: seedBookings, siteVisits: seedSiteVisits,
@@ -41,12 +50,12 @@ type Store = State & {
   closeModal: () => void;
   query: string;
   setQuery: (q: string) => void;
-  addLead: (l: Omit<Lead, "id" | "createdAt" | "lastContact" | "stage" | "source"> & Partial<Pick<Lead, "stage" | "source">>) => void;
-  updateLead: (id: string, l: Omit<Lead, "id" | "createdAt" | "lastContact" | "stage" | "source">) => void;
+  addLead: (l: LeadInput) => void;
+  updateLead: (id: string, l: LeadInput) => void;
   deleteLead: (id: string) => void;
   moveLead: (id: string, stage: LeadStage) => void;
-  addProperty: (p: Omit<Property, "id" | "image">) => void;
-  updateProperty: (id: string, p: Omit<Property, "id" | "image">) => void;
+  addProperty: (p: PropertyInput) => void;
+  updateProperty: (id: string, p: PropertyInput) => void;
   deleteProperty: (id: string) => void;
   addEmployee: (e: Omit<Employee, "id" | "leads" | "deals" | "status">) => void;
   updateEmployee: (id: string, e: Pick<Employee, "name" | "role" | "department">) => void;
@@ -119,18 +128,18 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
 
       addLead: (l) => {
         if (backend) {
-          createLeadAction({
-            name: l.name, email: l.email, mobile: l.mobile, propertyType: l.propertyType,
-            location: l.location, area: l.area, budget: l.budget, purpose: l.purpose, assignedTo: l.assignedTo,
-          }).then((lead) => { if (lead) prepend("leads", lead); });
-          localActivity({ type: "Lead", title: "New lead created", detail: `${l.name} · ${l.propertyType} · ${l.location}`, employee: l.assignedTo });
-          localNotify("New lead created", `${l.name} added to the pipeline`);
+          createLeadAction(l).then((lead) => { if (lead) prepend("leads", lead); });
+          localActivity({ type: "Lead", title: "New enquiry created", detail: `${l.name} · ${l.seatsRequired} seats · ${l.preferredLocation || "—"}`, employee: l.assignedTo });
+          localNotify("New enquiry created", `${l.name} added to the pipeline`);
           return;
         }
-        const lead: Lead = { id: uid("L"), stage: l.stage ?? "New", source: l.source ?? "Manual", createdAt: today(), lastContact: today(), ...l };
+        const lead: Lead = {
+          id: uid("L"), stage: "New", source: "Manual", proposalStatus: "Manual",
+          createdAt: today(), lastContact: today(), ...l,
+        };
         prepend("leads", lead);
-        localActivity({ type: "Lead", title: "New lead created", detail: `${lead.name} · ${lead.propertyType} · ${lead.location}`, employee: lead.assignedTo });
-        localNotify("New lead created", `${lead.name} added to the pipeline`);
+        localActivity({ type: "Lead", title: "New enquiry created", detail: `${lead.name} · ${lead.seatsRequired} seats · ${lead.preferredLocation || "—"}`, employee: lead.assignedTo });
+        localNotify("New enquiry created", `${lead.name} added to the pipeline`);
       },
 
       moveLead: (id, stage) => {
@@ -147,11 +156,11 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
       addProperty: (p) => {
         if (backend) {
           createPropertyAction(p).then((prop) => { if (prop) prepend("properties", prop); });
-          localNotify("Property added", `${p.name} added to inventory`);
+          localNotify("Space added", `${p.name} added to inventory`);
           return;
         }
-        prepend("properties", { id: uid("P"), image: COVERS[Math.floor(Math.random() * COVERS.length)], ...p });
-        localNotify("Property added", `${p.name} added to inventory`);
+        prepend("properties", { id: uid("S"), image: COVERS[Math.floor(Math.random() * COVERS.length)], vacantSeats: p.totalSeats - p.occupiedSeats, ...p });
+        localNotify("Space added", `${p.name} added to inventory`);
       },
 
       addEmployee: (e) => {
@@ -219,10 +228,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
 
       updateLead: (id, l) => {
         setState((s) => ({ ...s, leads: s.leads.map((x) => (x.id === id ? { ...x, ...l } : x)) }));
-        if (backend) updateLeadAction(id, {
-          name: l.name, email: l.email, mobile: l.mobile, propertyType: l.propertyType,
-          location: l.location, area: l.area, budget: l.budget, purpose: l.purpose, assignedTo: l.assignedTo,
-        });
+        if (backend) updateLeadAction(id, l);
       },
       deleteLead: (id) => {
         setState((s) => ({ ...s, leads: s.leads.filter((x) => x.id !== id) }));
@@ -230,7 +236,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
       },
 
       updateProperty: (id, p) => {
-        setState((s) => ({ ...s, properties: s.properties.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+        setState((s) => ({ ...s, properties: s.properties.map((x) => (x.id === id ? { ...x, ...p, vacantSeats: p.totalSeats - p.occupiedSeats } : x)) }));
         if (backend) updatePropertyAction(id, p);
       },
       deleteProperty: (id) => {

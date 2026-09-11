@@ -19,15 +19,24 @@ export const roleKey = (label: Employee["role"]): "super_admin" | "manager" | "e
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const toLead = (r: any): Lead => ({
   id: r.id, name: r.name, company: r.company ?? undefined, email: r.email, mobile: r.mobile,
-  propertyType: r.property_type, location: r.location, area: r.area, budget: Number(r.budget),
-  purpose: r.purpose, stage: r.stage, source: r.source, assignedTo: r.assigned_to,
+  seatsRequired: Number(r.seats_required ?? 0), budget: Number(r.budget ?? 0),
+  preferredLocation: r.preferred_location ?? "", moveInTimeline: r.move_in_timeline ?? "",
+  message: r.message ?? undefined,
+  stage: r.stage, source: r.source, assignedTo: r.assigned_to,
   createdAt: r.created_at, lastContact: r.last_contact,
   missingInfo: r.missing_info?.length ? r.missing_info : undefined,
+  proposalStatus: r.proposal_status ?? "Pending",
+  proposedSpaces: r.proposed_spaces?.length ? r.proposed_spaces : undefined,
+  proposalSentAt: r.proposal_sent_at ?? undefined,
 });
 export const toProperty = (r: any): Property => ({
-  id: r.id, name: r.name, builder: r.builder, city: r.city, area: r.area, type: r.type,
-  carpetArea: Number(r.carpet_area), furnishing: r.furnishing, price: Number(r.price),
-  priceType: r.price_type, parking: Number(r.parking), status: r.status, image: r.image,
+  id: r.id, name: r.name, city: r.city, sector: r.sector ?? "", address: r.address ?? "",
+  type: r.type, totalSeats: Number(r.total_seats ?? 0), occupiedSeats: Number(r.occupied_seats ?? 0),
+  vacantSeats: Number(r.total_seats ?? 0) - Number(r.occupied_seats ?? 0),
+  pricePerSeat: Number(r.price_per_seat ?? 0), priceNote: r.price_note ?? "",
+  distanceFromMetro: r.distance_from_metro ?? "", amenities: r.amenities ?? [],
+  contactName: r.contact_name ?? "", contactPhone: r.contact_phone ?? "",
+  status: r.status, image: r.image,
 });
 export const toDeal = (r: any): Deal => ({
   id: r.id, client: r.client, property: r.property, amount: Number(r.amount),
