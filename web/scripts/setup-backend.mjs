@@ -61,7 +61,16 @@ async function ensureUser(u) {
   }
   await new Promise((r) => setTimeout(r, 400));
   const prof = await api(`/rest/v1/profiles?email=eq.${encodeURIComponent(u.email)}&select=id,org_id`);
-  return prof.body?.[0];
+  const p = prof.body?.[0];
+  // An existing user keeps its old password unless we set it explicitly.
+  if (!create.ok && p?.id) {
+    const upd = await api(`/auth/v1/admin/users/${p.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ password: PASSWORD, email_confirm: true }),
+    });
+    if (!upd.ok) console.log(`   note resetting password for ${u.email}: ${upd.status}`);
+  }
+  return p;
 }
 
 async function main() {
